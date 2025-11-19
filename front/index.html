@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>TODO List Web</title>
+<style>
+    body { font-family: 'Segoe UI', sans-serif; max-width: 700px; margin: 50px auto; padding: 0 20px; background: #f7f7f7; }
+    h2 { text-align: center; color: #333; }
+    input, select { padding: 10px; margin: 5px 5px 10px 0; border: 1px solid #ccc; border-radius: 4px; }
+    button { padding: 10px 15px; margin: 5px 0; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    .add-btn { background-color: #4CAF50; color: white; }
+    .complete-btn { background-color: #2196F3; color: white; }
+    .delete-btn { background-color: #f44336; color: white; }
+    #tasks { margin-top: 20px; }
+    .task { display: flex; justify-content: space-between; align-items: center; background: white; padding: 15px 20px; margin-bottom: 10px; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .task span { flex: 1; word-break: break-word; }
+    .done { text-decoration: line-through; color: gray; }
+    @media (max-width: 600px) { input, select { width: 100%; } .task { flex-direction: column; align-items: flex-start; } .task button { margin-top: 5px; } }
+</style>
+</head>
+<body>
+
+<h2>📝 我的 TODO List</h2>
+
+<div>
+    <input id="title" placeholder="任务标题" />
+    <input id="desc" placeholder="描述（可选）" />
+    <select id="category">
+        <option value="工作">工作</option>
+        <option value="学习">学习</option>
+        <option value="生活" selected>生活</option>
+    </select>
+    <select id="priority">
+        <option value="1">高</option>
+        <option value="2" selected>中</option>
+        <option value="3">低</option>
+    </select>
+    <button class="add-btn" onclick="addTask()">添加</button>
+</div>
+
+<div>
+    <label>分类筛选: </label>
+    <select id="filter" onchange="loadTasks()">
+        <option value="all">所有</option>
+        <option value="工作">工作</option>
+        <option value="学习">学习</option>
+        <option value="生活">生活</option>
+    </select>
+</div>
+
+<div id="tasks"></div>
+
+<script>
+const API = "http://localhost:8000";
+
+async function loadTasks() {
+    const res = await fetch(API + "/tasks");
+    let data = await res.json();
+
+    // 分类筛选
+    const filter = document.getElementById("filter").value;
+    data = filter === "all" ? data : data.filter(t => t.category === filter);
+
+    const list = document.getElementById("tasks");
+    list.innerHTML = "";
+
+    data.forEach(t => {
+        const div = document.createElement("div");
+        div.className = "task";
+
+        div.innerHTML = `
+            <span class="${t.done ? 'done' : ''}">
+                <b>${t.title}</b> [${t.category}] - 优先级: ${t.priority} 
+                ${t.description ? ' — ' + t.description : ''}
+            </span>
+            <div>
+                <button class="complete-btn" onclick="toggle(${t.id}, ${!t.done})">
+                    ${t.done ? '取消完成' : '完成'}
+                </button>
+                <button class="delete-btn" onclick="del(${t.id})">删除</button>
+            </div>
+        `;
+
+        list.appendChild(div);
+    });
+}
+
+async function addTask() {
+    const title = document.getElementById("title").value.trim();
+    const description = document.getElementById("desc").value.trim();
+    const category = document.getElementById("category").value;
+    const priority = parseInt(document.getElementById("priority").value);
+
+    if(!title){ alert("请输入任务标题"); return; }
+
+    await fetch(API + "/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, description, category, priority })
+    });
+
+    document.getElementById("title").value = "";
+    document.getElementById("desc").value = "";
+    loadTasks();
+}
+
+async function toggle(id, done) {
+    await fetch(`${API}/tasks/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ done })
+    });
+    loadTasks();
+}
+
+async function del(id) {
+    await fetch(`${API}/tasks/${id}`, { method: "DELETE" });
+    loadTasks();
+}
+
+loadTasks();
+</script>
+
+</body>
+</html>
